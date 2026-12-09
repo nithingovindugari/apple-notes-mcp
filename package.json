@@ -1,0 +1,21 @@
+{
+  "name": "local-apple-notes-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A small, local Apple Notes MCP server.",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/nithingovindugari/apple-notes-mcp.git" },
+  "engines": { "node": ">=22" },
+  "os": ["darwin"],
+  "scripts": {
+    "start": "node server.mjs",
+    "check": "node --check server.mjs && node --check notes.jxa.js && node --check server.test.mjs && npm test",
+    "test": "node --test server.test.mjs",
+    "test:live": "NOTES_LIVE_TEST=1 node --test --test-name-pattern='live Notes' server.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "4.6.7"
+  }
+}
