@@ -22,7 +22,7 @@ node server.mjs --config
 
 The client starts the process; no terminal needs to stay open. Use Node directly in the configuration. Regenerate the paths if you move the project or replace Node. Each client has its own registration and macOS permission. A cloud-only client cannot launch this server on your Mac.
 
-For read-only access, add `--read-only` to the server's `args`. It removes all three write tools.
+For read-only access, use `node server.mjs --config --read-only`, or add `--read-only` to the server's `args`. It removes all three write tools.
 
 ## Use
 
@@ -43,6 +43,7 @@ For create/update, `text` excludes the title. HTML and Markdown are stored liter
 
 - Revisions hash the observed contents and metadata. The bridge checks them again before mutation. Apple Events provide no atomic compare-and-write across clients, so a concurrent edit can still race.
 - Cancelled queued requests never reach Notes; cancellation during the revision read prevents the write. An Apple Event already delivered cannot be rolled back. After interruption or timeout, check Notes before retrying.
+- At most 16 requests may be active or queued. Additional requests return a busy error until capacity is available.
 - Inputs accept up to 100,000 text characters. Generated HTML must fit 1,000,000 characters **before** writing; many line breaks can reach that limit sooner. Reads also cap plain text at 200,000 characters.
 - If a write completes and its ID is available but reading its contents fails, the result contains `id`, `written: true`, and `needs_read: true`, without a revision. Read that ID; do not repeat the write. If creation succeeds but its new ID cannot be retrieved, the server reports an uncertain failure; find the note in Notes before retrying.
 - Notes exposes no trash flag. The bridge uses Apple's system localization table to recognize Recently Deleted, including translated names. Ordinary folders with those names are also excluded. Missing localization data makes access fail closed; an OS change may require a bridge update.

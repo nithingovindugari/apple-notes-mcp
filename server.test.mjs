@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PassThrough } from 'node:stream';
 import { createInterface } from 'node:readline';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
@@ -190,6 +190,37 @@ test('test_ac_004_preflight: cancellation during the revision read prevents muta
   await c.call('read_note', { id: sample.id });
   assert.equal(writes, 0);
   assert.equal(signal?.aborted, true);
+});
+
+test('test_ac_004_capacity: stalled Notes has a bounded request queue', async t => {
+  const gate = Promise.withResolvers();
+  const entered = Promise.withResolvers();
+  const c = await fixture(t, { bridge: async args => {
+    if (args.operation === 'list_folders') { entered.resolve(); await gate.promise; return []; }
+    return sample;
+  } });
+  const active = c.call('list_folders');
+  await entered.promise;
+  const queued = Array.from({ length: 15 }, () => c.call('create_note', { title: 'Queued' }));
+  let response;
+  const overflow = c.call('create_note', { title: 'Overflow' }).then(value => { response = value; });
+  try {
+    await c.request('ping');
+    await new Promise(setImmediate);
+    assert.ok(response, 'Overflow must be rejected without waiting for Notes');
+    failed(response);
+    assert.match(response.result.content[0].text, /busy.*Retry/s);
+  } finally {
+    gate.resolve();
+    await Promise.all([active, ...queued, overflow]);
+  }
+  data(await c.call('create_note', { title: 'Queue drained' }));
+});
+
+test('test_ac_006_config: generated config preserves read-only mode', () => {
+  const result = spawnSync(process.execPath, [fileURLToPath(new URL('./server.mjs', import.meta.url)), '--config', '--read-only'], { encoding: 'utf8' });
+  assert.equal(result.status, 0);
+  assert.ok(JSON.parse(result.stdout).mcpServers['apple-notes'].args.includes('--read-only'));
 });
 
 const source = await readFile(new URL('./notes.jxa.js', import.meta.url), 'utf8');
